@@ -19,9 +19,9 @@
           "stackingTextures": {
             "quartz": "game:item/resource/ungraded/quartz"
           },
-          "upSolid": false,
+          "upSolid": true,
           "modelItemsToStackSizeRatio": 8.0,
-          "stackingCapacity": 64,
+          "stackingCapacity": 80,
           "transferQuantity": 1,
           "bulkTransferQuantity": 16,
           "collisionBox": {
@@ -29,7 +29,7 @@
             "y1": 0,
             "z1": 0,
             "x2": 1,
-            "y2": 0.1875,
+            "y2": 0.2,
             "z2": 1
           },
           "cbScaleYByLayer": 0.0625
@@ -48,9 +48,9 @@
           "layout": "Stacking",
           "ctrlKey": false,
           "stackingModel": "mineralpiles:item/olivine-pile",
-          "upSolid": false,
+          "upSolid": true,
           "modelItemsToStackSizeRatio": 8.0,
-          "stackingCapacity": 64,
+          "stackingCapacity": 80,
           "transferQuantity": 1,
           "bulkTransferQuantity": 16,
           "collisionBox": {
@@ -58,7 +58,7 @@
             "y1": 0,
             "z1": 0,
             "x2": 1,
-            "y2": 0.1875,
+            "y2": 0.2,
             "z2": 1
           },
           "cbScaleYByLayer": 0.0625
@@ -77,9 +77,9 @@
           "layout": "Stacking",
           "ctrlKey": false,
           "stackingModel": "mineralpiles:item/cinnabar-pile",
-          "upSolid": false,
+          "upSolid": true,
           "modelItemsToStackSizeRatio": 8.0,
-          "stackingCapacity": 64,
+          "stackingCapacity": 80,
           "transferQuantity": 1,
           "bulkTransferQuantity": 16,
           "collisionBox": {
@@ -87,7 +87,7 @@
             "y1": 0,
             "z1": 0,
             "x2": 1,
-            "y2": 0.1875,
+            "y2": 0.2,
             "z2": 1
           },
           "cbScaleYByLayer": 0.0625
@@ -106,9 +106,9 @@
           "layout": "Stacking",
           "ctrlKey": false,
           "stackingModel": "mineralpiles:item/sylvite-pile",
-          "upSolid": false,
+          "upSolid": true,
           "modelItemsToStackSizeRatio": 8.0,
-          "stackingCapacity": 64,
+          "stackingCapacity": 80,
           "transferQuantity": 1,
           "bulkTransferQuantity": 16,
           "collisionBox": {
@@ -116,7 +116,7 @@
             "y1": 0,
             "z1": 0,
             "x2": 1,
-            "y2": 0.1875,
+            "y2": 0.2,
             "z2": 1
           },
           "cbScaleYByLayer": 0.0625
@@ -135,9 +135,9 @@
           "layout": "Stacking",
           "ctrlKey": false,
           "stackingModel": "mineralpiles:item/fluorite-pile",
-          "upSolid": false,
+          "upSolid": true,
           "modelItemsToStackSizeRatio": 8.0,
-          "stackingCapacity": 64,
+          "stackingCapacity": 80,
           "transferQuantity": 1,
           "bulkTransferQuantity": 16,
           "collisionBox": {
@@ -145,7 +145,7 @@
             "y1": 0,
             "z1": 0,
             "x2": 1,
-            "y2": 0.1875,
+            "y2": 0.2,
             "z2": 1
           },
           "cbScaleYByLayer": 0.0625
@@ -164,9 +164,9 @@
           "layout": "Stacking",
           "ctrlKey": false,
           "stackingModel": "mineralpiles:item/sulfur-pile",
-          "upSolid": false,
+          "upSolid": true,
           "modelItemsToStackSizeRatio": 8.0,
-          "stackingCapacity": 64,
+          "stackingCapacity": 80,
           "transferQuantity": 1,
           "bulkTransferQuantity": 16,
           "collisionBox": {
@@ -174,7 +174,7 @@
             "y1": 0,
             "z1": 0,
             "x2": 1,
-            "y2": 0.1875,
+            "y2": 0.2,
             "z2": 1
           },
           "cbScaleYByLayer": 0.0625
@@ -193,9 +193,9 @@
           "layout": "Stacking",
           "ctrlKey": false,
           "stackingModel": "mineralpiles:item/phosphorite-pile",
-          "upSolid": false,
+          "upSolid": true,
           "modelItemsToStackSizeRatio": 8.0,
-          "stackingCapacity": 64,
+          "stackingCapacity": 80,
           "transferQuantity": 1,
           "bulkTransferQuantity": 16,
           "collisionBox": {
@@ -203,7 +203,7 @@
             "y1": 0,
             "z1": 0,
             "x2": 1,
-            "y2": 0.1875,
+            "y2": 0.2,
             "z2": 1
           },
           "cbScaleYByLayer": 0.0625
@@ -222,9 +222,9 @@
           "layout": "Stacking",
           "ctrlKey": false,
           "stackingModel": "mineralpiles:item/corundum-pile",
-          "upSolid": false,
+          "upSolid": true,
           "modelItemsToStackSizeRatio": 8.0,
-          "stackingCapacity": 64,
+          "stackingCapacity": 80,
           "transferQuantity": 1,
           "bulkTransferQuantity": 16,
           "collisionBox": {
@@ -232,7 +232,7 @@
             "y1": 0,
             "z1": 0,
             "x2": 1,
-            "y2": 0.1875,
+            "y2": 0.2,
             "z2": 1
           },
           "cbScaleYByLayer": 0.0625
@@ -251,9 +251,9 @@
           "layout": "Stacking",
           "ctrlKey": false,
           "stackingModel": "mineralpiles:item/kernite-pile",
-          "upSolid": false,
+          "upSolid": true,
           "modelItemsToStackSizeRatio": 8.0,
-          "stackingCapacity": 64,
+          "stackingCapacity": 80,
           "transferQuantity": 1,
           "bulkTransferQuantity": 16,
           "collisionBox": {
@@ -261,7 +261,7 @@
             "y1": 0,
             "z1": 0,
             "x2": 1,
-            "y2": 0.1875,
+            "y2": 0.2,
             "z2": 1
           },
           "cbScaleYByLayer": 0.0625
@@ -280,9 +280,9 @@
           "layout": "Stacking",
           "ctrlKey": false,
           "stackingModel": "mineralpiles:item/graphite-pile",
-          "upSolid": false,
+          "upSolid": true,
           "modelItemsToStackSizeRatio": 8.0,
-          "stackingCapacity": 64,
+          "stackingCapacity": 80,
           "transferQuantity": 1,
           "bulkTransferQuantity": 16,
           "collisionBox": {
@@ -290,7 +290,7 @@
             "y1": 0,
             "z1": 0,
             "x2": 1,
-            "y2": 0.1875,
+            "y2": 0.2,
             "z2": 1
           },
           "cbScaleYByLayer": 0.0625
@@ -309,9 +309,9 @@
           "layout": "Stacking",
           "ctrlKey": false,
           "stackingModel": "mineralpiles:item/lapislazuli-pile",
-          "upSolid": false,
+          "upSolid": true,
           "modelItemsToStackSizeRatio": 8.0,
-          "stackingCapacity": 64,
+          "stackingCapacity": 80,
           "transferQuantity": 1,
           "bulkTransferQuantity": 16,
           "collisionBox": {
@@ -319,7 +319,7 @@
             "y1": 0,
             "z1": 0,
             "x2": 1,
-            "y2": 0.1875,
+            "y2": 0.2,
             "z2": 1
           },
           "cbScaleYByLayer": 0.0625
@@ -338,9 +338,9 @@
           "layout": "Stacking",
           "ctrlKey": false,
           "stackingModel": "mineralpiles:item/borax-pile",
-          "upSolid": false,
+          "upSolid": true,
           "modelItemsToStackSizeRatio": 8.0,
-          "stackingCapacity": 64,
+          "stackingCapacity": 80,
           "transferQuantity": 1,
           "bulkTransferQuantity": 16,
           "collisionBox": {
@@ -348,7 +348,7 @@
             "y1": 0,
             "z1": 0,
             "x2": 1,
-            "y2": 0.1875,
+            "y2": 0.2,
             "z2": 1
           },
           "cbScaleYByLayer": 0.0625
@@ -367,7 +367,7 @@
           "layout": "Stacking",
           "ctrlKey": false,
           "stackingModel": "mineralpiles:item/alum-pile",
-          "upSolid": false,
+          "upSolid": true,
           "modelItemsToStackSizeRatio": 7.0,
           "stackingCapacity": 64,
           "transferQuantity": 1,

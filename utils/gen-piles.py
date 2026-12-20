@@ -1,47 +1,58 @@
 import copy
-import fnmatch
 import json
 import random
 import re
-import shutil
 import sys
 from pathlib import Path
 
-# --- Layout settings ---
-POS_JITTER = 0.35       # Max X/Z nudge per chunk
-FULL_360_ROT = True     # True = any Y angle (0-359°), False = 90° steps +/- 20°
+# --- Layout & Stacking Settings ---
+POS_JITTER = 0.35                # Max X/Z nudge per chunk
+FULL_360_ROT = True              # True = any Y angle (0-359), False = 90-degree steps +/- 20
+FILL_FULL_BLOCK_HEIGHT = True    # True = fill up to 16 voxels (80 for 3-voxel minerals, 64 for 4-voxel Alum)
+MIN_UP_SOLID_HEIGHT = 14.0       # Stretch full piles (>= 14 voxels) to exact 16 voxels and enable upward stacking
 
 VS_ASSETS_DIR = Path(r"D:\Vintagestory\assets\survival")
 OUT_SHAPES_DIR = Path("assets/mineralpiles/shapes/item")
 OUT_PATCHES_DIR = Path("assets/mineralpiles/patches")
 
-# Standalone crystal items (auto-located under itemtypes/ and textures read from vanilla files)
+# Standalone crystal items (each uses its own item json, sharing quartz-pile.json)
 STANDALONE_CRYSTALS = [
-    "clearquartz",
-    "rosequartz",
-    "smokyquartz",
-    "amethyst",
+    ("clearquartz", "itemtypes/resource/quartz/clearquartz.json", "game:item/resource/ungraded/clearquartz"),
+    ("rosequartz", "itemtypes/resource/quartz/rosequartz.json", "game:item/resource/ungraded/rosyquartz"),
+    ("smokyquartz", "itemtypes/resource/quartz/smokyquartz.json", "game:item/resource/ungraded/smokyquartz"),
+    ("amethyst", "itemtypes/resource/quartz/amethyst.json", "game:item/resource/ungraded/amethyst"),
 ]
 
-# Ungraded ores inside ore-ungraded.json (Normal Quartz is added automatically using quartz-pile.json)
+# Ungraded ores inside game:itemtypes/resource/ore-ungraded.json
 UNGRADED_ORES = [
+    "quartz",
     "olivine",
     "cinnabar",
     "sylvite",
-    "fluorite",      # Fluorine
+    "fluorite",
     "sulfur",
     "phosphorite",
     "corundum",
     "kernite",
     "graphite",
-    "lapislazuli",   # Rough lapis lazuli
+    "lapislazuli",
     "borax",
-    "alum",          # Taller chunk -> auto-capped layers & stackingCapacity
+    "alum",
 ]
 
 
+def get_seed() -> int:
+    if len(sys.argv) > 1:
+        try:
+            return int(sys.argv[1])
+        except ValueError:
+            print(f"Invalid seed '{sys.argv[1]}'. Pass a whole number, e.g.: py generate_piles.py 829845863")
+            sys.exit(1)
+    return random.randint(1, 999_999_999)
+
+
 def load_vs_json(path: Path):
-    """Parse Vintage Story's lenient JSON (comments, single quotes, unquoted keys, trailing commas, .5 floats)."""
+    """Parse Vintage Story JSON files (supports comments, single quotes, unquoted keys, and trailing commas)."""
     raw = path.read_text(encoding="utf-8-sig")
 
     def _sq_to_dq(inner: str) -> str:
@@ -86,67 +97,31 @@ def load_vs_json(path: Path):
         return m.group(0)
 
     text = token_re.sub(_replace_token, raw)
-
-    # Quote unquoted object keys outside strings
     text = re.sub(
         r'("(?:\\.|[^"\\])*")|([{,]\s*)([A-Za-z_$][A-Za-z0-9_$-]*)(\s*:)',
         lambda m: m.group(1) if m.group(1) is not None else f'{m.group(2)}"{m.group(3)}"{m.group(4)}',
         text,
     )
-
-    # Strip trailing commas (including nested ones) outside strings
     text = re.sub(
         r'("(?:\\.|[^"\\])*")|,\s*(?=[}\]])',
         lambda m: m.group(1) if m.group(1) is not None else "",
         text,
     )
-
-    try:
-        return json.loads(text, strict=False)
-    except json.JSONDecodeError as e:
-        lines = text.splitlines()
-        bad_line = lines[e.lineno - 1] if 0 < e.lineno <= len(lines) else ""
-        print(f"\nFailed to parse {path}: {e}")
-        print(f"  Line {e.lineno}: {bad_line}")
-        print(f"           {' ' * max(0, e.colno - 1)}^")
-        raise
+    return json.loads(text, strict=False)
 
 
-def get_seed() -> int:
-    if len(sys.argv) > 1:
-        try:
-            return int(sys.argv[1])
-        except ValueError:
-            print(f"Invalid seed '{sys.argv[1]}'. Pass a whole number, e.g.: py generate_piles.py 829845863")
-            sys.exit(1)
-    return random.randint(1, 999_999_999)
+def add_game_domain(asset_path: str) -> str:
+    cleaned = asset_path.replace("\\", "/")
+    return cleaned if ":" in cleaned else f"game:{cleaned}"
 
 
-def cleanup_old_files():
-    """Remove obsolete shapes/patches so they don't collide or get packed into the zip."""
-    old_files = [
-        OUT_SHAPES_DIR / "mineral-pile.json",
-        OUT_SHAPES_DIR / "clearquartz-pile.json",
-        OUT_PATCHES_DIR / "quartz-pile.json",
-    ]
-    for old_file in old_files:
-        if old_file.exists():
-            old_file.unlink()
-            print(f"Removed old file: {old_file}")
-
-    old_dir = Path("assets/mineralpiles/shapes/block")
-    if old_dir.exists():
-        shutil.rmtree(old_dir)
-        print(f"Removed old folder: {old_dir}")
-
-
-def build_shared_layout(seed: int):
-    """Generate 64 (layer, cx, cz, rot) placements once so every mineral uses identical positions."""
+def build_shared_layout(seed: int, max_layers: int = 8):
+    """Generate 4x4 per-layer placements from the given seed."""
     rng = random.Random(seed)
     coords = [2.3, 6.1, 9.9, 13.7]
     layout = []
 
-    for layer in range(4):
+    for layer in range(max_layers):
         slots = [(row, col) for row in range(4) for col in range(4)]
         rng.shuffle(slots)
 
@@ -160,7 +135,7 @@ def build_shared_layout(seed: int):
 
 
 def flatten_elements(elements, offset=(0.0, 0.0, 0.0)):
-    """Flatten child boxes to top-level elements and skip invisible zero-size helper parents."""
+    """Flatten child cuboids to top-level elements and skip invisible zero-size helper parents."""
     flat = []
     for el in elements:
         ox, oy, oz = offset
@@ -177,6 +152,7 @@ def flatten_elements(elements, offset=(0.0, 0.0, 0.0)):
         if has_size and has_visible_face:
             box = copy.deepcopy(el)
             box.pop("children", None)
+            box.pop("renderPass", None)
             box["from"] = abs_from
             box["to"] = abs_to
             flat.append(box)
@@ -186,73 +162,36 @@ def flatten_elements(elements, offset=(0.0, 0.0, 0.0)):
     return flat
 
 
-def match_vs_pattern(code: str, pattern: str) -> bool:
-    """Match Vintage Story wildcard or @regex keys."""
-    if pattern.startswith("@"):
-        return re.fullmatch(pattern[1:], code) is not None
-    return fnmatch.fnmatchcase(code, pattern)
+def match_by_type(by_type_dict: dict, code: str):
+    """Resolve Vintage Story *ByType wildcards from top to bottom."""
+    if not isinstance(by_type_dict, dict):
+        return None
+    for pattern, val in by_type_dict.items():
+        if pattern == "*":
+            return val
+        if pattern.startswith("*-") and code.endswith(pattern[1:]):
+            return val
+        if pattern.endswith("-*") and code.startswith(pattern[:-1]):
+            return val
+        if pattern == code:
+            return val
+    return None
 
 
-def resolve_by_type(data: dict, base_key: str, item_code: str):
-    """Match Vintage Story *ByType wildcards top-to-bottom, falling back to base_key."""
-    by_type = data.get(f"{base_key}ByType")
-    if isinstance(by_type, dict):
-        for pattern, val in by_type.items():
-            if match_vs_pattern(item_code, pattern):
-                return val
-    return data.get(base_key)
+def resolve_ungraded_ore_assets(ore_data: dict, ore: str):
+    code = f"ore-{ore}"
+    shape_entry = match_by_type(ore_data.get("shapeByType", {}), code) or ore_data.get("shape", {})
+    shape_base = shape_entry.get("base", f"item/ore/ungraded/{ore}").replace("{ore}", ore)
+    shape_path = VS_ASSETS_DIR / "shapes" / f"{shape_base}.json"
 
+    tex_overrides = {}
+    textures_by_type = ore_data.get("texturesByType", {})
+    matched_tex = match_by_type(textures_by_type, code)
+    if isinstance(matched_tex, dict):
+        for k, v in matched_tex.items():
+            if isinstance(v, dict) and "base" in v:
+                tex_overrides[k] = add_game_domain(v["base"].replace("{ore}", ore))
 
-def add_game_domain(asset_path: str) -> str:
-    return asset_path if ":" in asset_path else f"game:{asset_path}"
-
-
-def extract_textures_dict(tex_entry, placeholder_sub: tuple[str, str] | None = None) -> dict:
-    """Normalize a VS textures block into {key: 'game:path'}."""
-    out = {}
-    if not isinstance(tex_entry, dict):
-        return out
-    for k, v in tex_entry.items():
-        base = v.get("base") if isinstance(v, dict) else v
-        if isinstance(base, str):
-            if placeholder_sub:
-                base = base.replace(placeholder_sub[0], placeholder_sub[1])
-            out[k] = add_game_domain(base)
-    return out
-
-
-def find_standalone_item_path(item_name: str) -> Path:
-    """Locate a standalone vanilla item JSON (e.g. clearquartz.json, amethyst.json)."""
-    preferred = [
-        VS_ASSETS_DIR / "itemtypes/resource/quartz" / f"{item_name}.json",
-        VS_ASSETS_DIR / "itemtypes/resource" / f"{item_name}.json",
-    ]
-    for p in preferred:
-        if p.exists():
-            return p
-
-    matches = list((VS_ASSETS_DIR / "itemtypes").rglob(f"{item_name}.json"))
-    if matches:
-        return matches[0]
-    raise FileNotFoundError(f"Could not find vanilla item JSON for '{item_name}' under {VS_ASSETS_DIR / 'itemtypes'}")
-
-
-def resolve_ungraded_ore_assets(ore_ungraded_data: dict, ore_name: str):
-    """Resolve the vanilla shape path and any item-level texture overrides for ore-{ore_name}."""
-    item_code = f"ore-{ore_name}"
-
-    shape_entry = resolve_by_type(ore_ungraded_data, "shape", item_code)
-    if isinstance(shape_entry, dict) and "base" in shape_entry:
-        shape_rel = shape_entry["base"].replace("{ore}", ore_name).removeprefix("game:")
-    else:
-        shape_rel = f"item/ore/ungraded/{ore_name}"
-
-    shape_path = VS_ASSETS_DIR / "shapes" / f"{shape_rel}.json"
-    if not shape_path.exists():
-        raise FileNotFoundError(f"Could not find vanilla shape for '{ore_name}' at: {shape_path}")
-
-    tex_entry = resolve_by_type(ore_ungraded_data, "textures", item_code)
-    tex_overrides = extract_textures_dict(tex_entry, ("{ore}", ore_name))
     return shape_path, tex_overrides
 
 
@@ -260,23 +199,13 @@ def build_pile_shape(
     src_path: Path,
     out_shape_name: str,
     prefix: str,
-    layout,
+    layout: list,
     forced_texture_key: str | None = None,
     texture_overrides: dict | None = None,
 ):
-    """Generate a flattened pile shape from a vanilla item shape, auto-capping layers to fit 16 voxels."""
     src = load_vs_json(src_path)
-    out_path = OUT_SHAPES_DIR / f"{out_shape_name}.json"
-
     flat_boxes = flatten_elements(src.get("elements", []))
     cuboids_per_piece = len(flat_boxes)
-
-    has_pre_rot = any(
-        b.get("rotationX", 0) or b.get("rotationY", 0) or b.get("rotationZ", 0)
-        for b in flat_boxes
-    )
-    if has_pre_rot:
-        print(f"  WARNING: {src_path.name} has pre-rotated sub-cuboids; inspect {out_shape_name} in-game.")
 
     min_x = min(min(b["from"][0], b["to"][0]) for b in flat_boxes)
     max_x = max(max(b["from"][0], b["to"][0]) for b in flat_boxes)
@@ -289,45 +218,33 @@ def build_pile_shape(
     center_z = (min_z + max_z) / 2.0
     base_y = min_y
     layer_height = round(max_y - min_y, 2)
-    layers = max(1, min(4, int((16.0 + 1e-6) // layer_height))) if layer_height > 0 else 4
+
+    raw_layers = max(1, int((16.0 + 1e-6) // layer_height)) if layer_height > 0 else 4
+    layers = raw_layers if FILL_FULL_BLOCK_HEIGHT else min(4, raw_layers)
     capacity = layers * 16
 
-    face_keys = sorted({
-        face["texture"].lstrip("#")
-        for box in flat_boxes
-        for face in box.get("faces", {}).values()
-        if face.get("enabled", True) and face.get("texture")
-    })
+    raw_total_height = layers * layer_height
+    y_scale = (16.0 / raw_total_height) if raw_total_height >= MIN_UP_SOLID_HEIGHT else 1.0
+    effective_layer_height = layer_height * y_scale
 
-    raw_textures = {
-        k: add_game_domain(v)
-        for k, v in src.get("textures", {}).items()
-    }
-    if texture_overrides:
-        if "all" in texture_overrides:
-            for k in set(raw_textures.keys()) | set(face_keys):
-                raw_textures[k] = texture_overrides["all"]
-        for k, v in texture_overrides.items():
-            if k != "all":
-                raw_textures[k] = v
-
+    raw_textures = src.get("textures", {})
     if forced_texture_key:
-        first_tex = next(iter(raw_textures.values()))
-        textures = {forced_texture_key: first_tex}
-        key_map = None
+        first_tex = next(iter(raw_textures.values()), "item/resource/ungraded/quartz")
+        textures = {forced_texture_key: add_game_domain(first_tex)}
+        key_map = {f"#{k}": f"#{forced_texture_key}" for k in raw_textures}
     else:
         textures = {}
-        key_map = {}
         for k, v in raw_textures.items():
-            new_key = f"{prefix}_{k}"
-            key_map[f"#{k}"] = f"#{new_key}"
-            textures[new_key] = v
+            if texture_overrides and k in texture_overrides:
+                textures[k] = texture_overrides[k]
+            else:
+                textures[k] = add_game_domain(v)
+        key_map = {f"#{k}": f"#{k}" for k in raw_textures}
 
     elements = []
     for piece_idx, (layer, cx, cz, rot) in enumerate(layout[:capacity], start=1):
-        y = round(layer * layer_height, 2)
+        y = round(layer * effective_layer_height, 3)
         dx = cx - center_x
-        dy = y - base_y
         dz = cz - center_z
 
         for i, box in enumerate(flat_boxes):
@@ -335,55 +252,60 @@ def build_pile_shape(
             clone["name"] = f"{prefix}{piece_idx}_{box.get('name', i)}"
             clone["from"] = [
                 round(box["from"][0] + dx, 2),
-                round(box["from"][1] + dy, 2),
+                round((box["from"][1] - base_y) * y_scale + y, 3),
                 round(box["from"][2] + dz, 2),
             ]
             clone["to"] = [
                 round(box["to"][0] + dx, 2),
-                round(box["to"][1] + dy, 2),
+                round((box["to"][1] - base_y) * y_scale + y, 3),
                 round(box["to"][2] + dz, 2),
             ]
             clone["rotationOrigin"] = [cx, y, cz]
             clone["rotationY"] = rot
-            clone.pop("renderPass", None)
 
             for face in clone.get("faces", {}).values():
-                if not face.get("enabled", True):
-                    continue
-                if forced_texture_key:
-                    face["texture"] = f"#{forced_texture_key}"
-                elif key_map and face.get("texture") in key_map:
+                if face.get("enabled", True) and face.get("texture") in key_map:
                     face["texture"] = key_map[face["texture"]]
 
             elements.append(clone)
 
-    shape_data = {
-        "editor": {"allAngles": False, "singleTexture": False},
-        "textureWidth": src.get("textureWidth", 16),
-        "textureHeight": src.get("textureHeight", 16),
-        "textures": textures,
-        "elements": elements,
-    }
-
-    out_path.parent.mkdir(parents=True, exist_ok=True)
-    with out_path.open("w", encoding="utf-8") as f:
-        json.dump(shape_data, f, indent=2)
-
-    print(
-        f"Shape -> {out_path} "
-        f"(src={src_path.name}, ratio={float(cuboids_per_piece)}, "
-        f"layerHeight={layer_height}, layers={layers}, capacity={capacity}, textures={textures})"
+    OUT_SHAPES_DIR.mkdir(parents=True, exist_ok=True)
+    out_path = OUT_SHAPES_DIR / f"{out_shape_name}.json"
+    out_path.write_text(
+        json.dumps(
+            {
+                "editor": {"allAngles": False, "singleTexture": False},
+                "textureWidth": src.get("textureWidth", 16),
+                "textureHeight": src.get("textureHeight", 16),
+                "textures": textures,
+                "elements": elements,
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
     )
-    return cuboids_per_piece, layer_height, capacity
+
+    total_height = round(layers * effective_layer_height, 2)
+    print(
+        f"Shape -> {out_path.as_posix()} "
+        f"(ratio={float(cuboids_per_piece)}, layerHeight={round(effective_layer_height, 3)}, "
+        f"layers={layers}, capacity={capacity}, totalHeight={total_height})"
+    )
+    return cuboids_per_piece, effective_layer_height, layers, capacity
 
 
 def make_ground_storable_props(
     model_name: str,
     cuboids_per_piece: int,
-    layer_height: float,
+    effective_layer_height: float,
+    layers: int,
+    stacking_capacity: int,
     stacking_textures: dict | None = None,
-    stacking_capacity: int = 64,
 ):
+    total_height = round(layers * effective_layer_height, 2)
+    step_y2 = min(1.0, round(effective_layer_height / 16.0, 4))
+
     props = {
         "layout": "Stacking",
         "ctrlKey": False,
@@ -393,7 +315,7 @@ def make_ground_storable_props(
         props["stackingTextures"] = stacking_textures
 
     props.update({
-        "upSolid": False,
+        "upSolid": total_height >= MIN_UP_SOLID_HEIGHT,
         "modelItemsToStackSizeRatio": float(cuboids_per_piece),
         "stackingCapacity": stacking_capacity,
         "transferQuantity": 1,
@@ -403,7 +325,7 @@ def make_ground_storable_props(
             "y1": 0,
             "z1": 0,
             "x2": 1,
-            "y2": min(1.0, round(layer_height / 16.0, 4)),
+            "y2": step_y2,
             "z2": 1,
         },
         "cbScaleYByLayer": 0.0625,
@@ -411,162 +333,114 @@ def make_ground_storable_props(
     return props
 
 
-def merge_ground_storable_behaviors(existing_behaviors, props: dict):
-    """Preserve any non-GroundStorable behaviors while replacing or adding GroundStorable."""
-    merged = []
+def merge_ground_storable_behaviors(existing_behaviors: list | None, new_props: dict) -> list:
+    result = []
     replaced = False
     for b in existing_behaviors or []:
         if isinstance(b, dict) and b.get("name") == "GroundStorable":
-            merged.append({"name": "GroundStorable", "properties": props})
+            result.append({"name": "GroundStorable", "properties": new_props})
             replaced = True
         else:
-            merged.append(copy.deepcopy(b))
+            result.append(copy.deepcopy(b))
     if not replaced:
-        merged.append({"name": "GroundStorable", "properties": props})
-    return merged
-
-
-def build_standalone_item_patch(vanilla: dict, item_rel_path: str, props: dict):
-    """Emit the right JSON patch op depending on whether the item already has GroundStorable."""
-    behaviors = vanilla.get("behaviors")
-    file_ref = f"game:{item_rel_path}"
-
-    if isinstance(behaviors, list):
-        for idx, b in enumerate(behaviors):
-            if isinstance(b, dict) and b.get("name") == "GroundStorable":
-                return [{
-                    "file": file_ref,
-                    "op": "replace",
-                    "path": f"/behaviors/{idx}/properties",
-                    "value": props,
-                }]
-        return [{
-            "file": file_ref,
-            "op": "add",
-            "path": "/behaviors/-",
-            "value": {"name": "GroundStorable", "properties": props},
-        }]
-
-    return [{
-        "file": file_ref,
-        "op": "add",
-        "path": "/behaviors",
-        "value": [{"name": "GroundStorable", "properties": props}],
-    }]
+        result.append({"name": "GroundStorable", "properties": new_props})
+    return result
 
 
 def main():
     seed = get_seed()
     print(f"Using seed: {seed}\n")
 
-    cleanup_old_files()
-    layout = build_shared_layout(seed)
+    layout = build_shared_layout(seed, max_layers=8)
     OUT_PATCHES_DIR.mkdir(parents=True, exist_ok=True)
 
-    # 1. Shared quartz pile shape (reused by Clear, Normal, Rose, Smoky Quartz, and Amethyst if it uses the quartz shape)
+    # 1. Build shared quartz-pile.json shape
     quartz_src = VS_ASSETS_DIR / "shapes/item/ore/ungraded/quartz.json"
-    q_cuboids, q_height, q_cap = build_pile_shape(
+    q_cuboids, q_height, q_layers, q_cap = build_pile_shape(
         quartz_src, "quartz-pile", "q", layout, forced_texture_key="quartz"
     )
 
-    # 2. Standalone crystal items (clearquartz, rosequartz, smokyquartz, amethyst)
-    quartz_family_shapes = {"quartz", "clearquartz"}
-    for item_name in STANDALONE_CRYSTALS:
-        item_path = find_standalone_item_path(item_name)
-        item_rel = item_path.relative_to(VS_ASSETS_DIR).as_posix()
-        vanilla = load_vs_json(item_path)
-
-        shape_entry = vanilla.get("shape")
-        shape_base = (
-            shape_entry.get("base", "").removeprefix("game:")
-            if isinstance(shape_entry, dict)
-            else ""
+    # 2. Standalone crystal patches (sharing quartz-pile.json)
+    for item_name, rel_item_path, tex_path in STANDALONE_CRYSTALS:
+        item_data = load_vs_json(VS_ASSETS_DIR / rel_item_path)
+        behaviors = item_data.get("behaviors", [])
+        gs_idx = next(
+            (i for i, b in enumerate(behaviors) if isinstance(b, dict) and b.get("name") == "GroundStorable"),
+            None,
         )
-        shape_path = VS_ASSETS_DIR / "shapes" / f"{shape_base}.json" if shape_base else quartz_src
-        tex_overrides = extract_textures_dict(vanilla.get("textures"))
 
-        if shape_path.stem in quartz_family_shapes:
-            if tex_overrides:
-                tex_path = next(iter(tex_overrides.values()))
-            else:
-                shape_json = load_vs_json(shape_path)
-                tex_path = add_game_domain(next(iter(shape_json.get("textures", {}).values())))
+        props = make_ground_storable_props(
+            "quartz-pile",
+            q_cuboids,
+            q_height,
+            q_layers,
+            q_cap,
+            stacking_textures={"quartz": tex_path},
+        )
 
+        if gs_idx is not None:
+            patch = [{
+                "file": f"game:{rel_item_path}",
+                "op": "replace",
+                "path": f"/behaviors/{gs_idx}/properties",
+                "value": props,
+            }]
+        else:
+            patch = [{
+                "file": f"game:{rel_item_path}",
+                "op": "add",
+                "path": "/behaviors/-",
+                "value": {"name": "GroundStorable", "properties": props},
+            }]
+
+        patch_path = OUT_PATCHES_DIR / f"{item_name}-pile.json"
+        patch_path.write_text(json.dumps(patch, indent=2) + "\n", encoding="utf-8")
+
+    # 3. Ungraded ores patch (game:itemtypes/resource/ore-ungraded.json)
+    old_single_quartz = OUT_PATCHES_DIR / "quartz-pile.json"
+    if old_single_quartz.exists():
+        old_single_quartz.unlink()
+
+    ore_ungraded_file = "itemtypes/resource/ore-ungraded.json"
+    ore_ungraded_data = load_vs_json(VS_ASSETS_DIR / ore_ungraded_file)
+    existing_keys = set(ore_ungraded_data.get("behaviorsByType", {}).keys())
+
+    ore_patches = [{
+        "file": f"game:{ore_ungraded_file}",
+        "op": "move",
+        "fromPath": "/behaviorsByType/*",
+        "path": "/temp_mineralpiles_wildcard",
+    }]
+
+    for ore in UNGRADED_ORES:
+        existing_behaviors = match_by_type(ore_ungraded_data.get("behaviorsByType", {}), f"ore-{ore}")
+        key = f"*-{ore}"
+
+        if ore == "quartz":
             props = make_ground_storable_props(
                 "quartz-pile",
                 q_cuboids,
                 q_height,
-                stacking_textures={"quartz": tex_path},
-                stacking_capacity=q_cap,
+                q_layers,
+                q_cap,
+                stacking_textures={"quartz": "game:item/resource/ungraded/quartz"},
             )
-            note = f"shared quartz-pile, tex={tex_path}"
         else:
-            cuboids, height, cap = build_pile_shape(
-                shape_path, f"{item_name}-pile", item_name, layout, texture_overrides=tex_overrides
+            src_shape, tex_overrides = resolve_ungraded_ore_assets(ore_ungraded_data, ore)
+            cuboids, height, layers, cap = build_pile_shape(
+                src_shape,
+                f"{ore}-pile",
+                ore,
+                layout,
+                texture_overrides=tex_overrides,
             )
-            props = make_ground_storable_props(
-                f"{item_name}-pile", cuboids, height, stacking_capacity=cap
-            )
-            note = f"own shape {item_name}-pile"
+            props = make_ground_storable_props(f"{ore}-pile", cuboids, height, layers, cap)
 
-        patch_data = build_standalone_item_patch(vanilla, item_rel, props)
-        patch_path = OUT_PATCHES_DIR / f"{item_name}-pile.json"
-        with patch_path.open("w", encoding="utf-8") as f:
-            json.dump(patch_data, f, indent=2)
-        print(f"Patch -> {patch_path} ({patch_data[0]['op']} {patch_data[0]['path']}; {note})")
-
-    # 3. Consolidated ore-ungraded.json patch (Normal Quartz + all UNGRADED_ORES)
-    ore_ungraded_file = "itemtypes/resource/ore-ungraded.json"
-    ore_ungraded_data = load_vs_json(VS_ASSETS_DIR / ore_ungraded_file)
-    behaviors_by_type = ore_ungraded_data.get("behaviorsByType", {})
-    existing_keys = set(behaviors_by_type.keys())
-
-    ore_patches = [
-        {
-            "file": f"game:{ore_ungraded_file}",
-            "op": "move",
-            "fromPath": "/behaviorsByType/*",
-            "path": "/temp_mineralpiles_wildcard",
-        },
-        # Normal Quartz reuses quartz-pile.json with normal quartz texture
-        {
-            "file": f"game:{ore_ungraded_file}",
-            "op": "replace" if "*-quartz" in existing_keys else "add",
-            "path": "/behaviorsByType/*-quartz",
-            "value": merge_ground_storable_behaviors(
-                resolve_by_type(ore_ungraded_data, "behaviors", "ore-quartz"),
-                make_ground_storable_props(
-                    "quartz-pile",
-                    q_cuboids,
-                    q_height,
-                    stacking_textures={"quartz": "game:item/resource/ungraded/quartz"},
-                    stacking_capacity=q_cap,
-                ),
-            ),
-        },
-    ]
-
-    for ore in UNGRADED_ORES:
-        src_shape, tex_overrides = resolve_ungraded_ore_assets(ore_ungraded_data, ore)
-        cuboids, height, cap = build_pile_shape(
-            src_shape,
-            f"{ore}-pile",
-            ore,
-            layout,
-            texture_overrides=tex_overrides,
-        )
-        key = f"*-{ore}"
-        existing_behaviors = resolve_by_type(ore_ungraded_data, "behaviors", f"ore-{ore}")
         ore_patches.append({
             "file": f"game:{ore_ungraded_file}",
             "op": "replace" if key in existing_keys else "add",
             "path": f"/behaviorsByType/{key}",
-            "value": merge_ground_storable_behaviors(
-                existing_behaviors,
-                make_ground_storable_props(
-                    f"{ore}-pile", cuboids, height, stacking_capacity=cap
-                ),
-            ),
+            "value": merge_ground_storable_behaviors(existing_behaviors, props),
         })
 
     ore_patches.append({
@@ -577,9 +451,7 @@ def main():
     })
 
     ore_patch_path = OUT_PATCHES_DIR / "ore-ungraded-piles.json"
-    with ore_patch_path.open("w", encoding="utf-8") as f:
-        json.dump(ore_patches, f, indent=2)
-    print(f"Patch -> {ore_patch_path} (quartz + {len(UNGRADED_ORES)} ores)")
+    ore_patch_path.write_text(json.dumps(ore_patches, indent=2) + "\n", encoding="utf-8")
 
     print(f"\nDone! Re-run anytime with: py {Path(sys.argv[0]).name} {seed}")
 

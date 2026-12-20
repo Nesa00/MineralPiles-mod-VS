@@ -2,6 +2,30 @@
 
 All notable changes to **Mineral Piles** will be documented in this file.
 
+## Contents
+
+| Version | Date |
+| :--- | :--- |
+| [1.1.0](#110---2026-12-20) | 2026-12-20 |
+| [1.0.1](#101---2026-11-26) | 2026-11-26 |
+| [1.0.0](#100---2026-11-24) | 2026-11-24 |
+
+---
+
+## [1.1.0] - 2026-12-20
+
+### Added
+- **Infinite Vertical Stacking:** Full mineral piles can now be stacked upward indefinitely on top of each other.
+- **Gravity:** Piles are now affected by gravity—breaking the supporting block underneath causes the pile(s) above to collapse.
+
+### Known Issues
+- **High Memory Usage:** Because every individual mineral chunk is rendered in full 3D, placing large amounts of piles in one area is resource-heavy and can eventually run out of memory. A more optimized fix is planned for a future update!
+
+## [1.0.1] - 2026-11-26
+
+### Fixed
+- Switched `.zip` packaging from PowerShell to 7-Zip (`7z`) for Linux compatibility.
+
 ## [1.0.0] - 2026-11-24
 
 ### Added
