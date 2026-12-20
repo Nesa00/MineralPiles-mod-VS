@@ -9,8 +9,7 @@ set "NAME=%NAME: =-%"
 set "ZIPNAME=%NAME%-%VERSION%.zip"
 
 if exist "%ZIPNAME%" del "%ZIPNAME%"
+7z a -tzip %ZIPNAME% modinfo.json modicon.png assets
 
-7z a -tzip "%ZIPNAME%" modinfo.json modicon.png assets
-
-del /Q "%AppData%\VintagestoryData\Mods\%NAME%-*.zip" 2>nul
+del /Q "%AppData%\VintagestoryData\Mods\%ZIPNAME%" 2>nul
 copy /Y "%ZIPNAME%" "%AppData%\VintagestoryData\Mods\"
